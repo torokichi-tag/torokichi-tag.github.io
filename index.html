@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>訪問管理リスト（訪問者項目追加・編集・CSV対応・ログイン保護版）</title>
+  <title>訪問管理リスト（区域絞り込み・件数表示・区域No対応・ログイン保護版）</title>
   <style>
     :root {
       --primary: #1d4ed8;
@@ -131,6 +131,44 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    .summary-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .area-chip {
+      background: #e2e8f0;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .area-chip:hover {
+      background: #cbd5e1;
+    }
+    .area-chip.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .result-count {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
     .item {
       border: 1px solid #e2e8f0;
       border-radius: 8px;
@@ -187,10 +225,10 @@
   <div id="loginScreen" class="login-box">
     <h1>セキュリティ認証</h1>
     <p>リストを表示するにはパスコードを入力してください</p>
-    <form onsubmit="handleLogin(event)">
+    <form onsubmit="handleLogin(event)" autocomplete="off">
       <div class="form-group">
         <label for="passcodeInput">パスコード</label>
-        <input type="password" id="passcodeInput" autocomplete="current-password" required placeholder="パスコードを入力">
+        <input type="password" id="passcodeInput" name="portalAccessKey" autocomplete="new-password" required placeholder="パスコードを入力">
       </div>
       <button type="submit" class="btn-full">ログイン</button>
       <div id="loginError" class="error-msg"></div>
@@ -207,38 +245,38 @@
     <!-- 新規登録フォーム -->
     <div class="card">
       <h2>新規登録</h2>
-      <form onsubmit="addRecord(event)">
+      <form onsubmit="addRecord(event)" autocomplete="off">
         <div class="grid-2">
           <div class="form-group">
-            <label for="cardNo">区域NO</label>
-            <input type="text" id="cardNo" placeholder="例：A-012">
+            <label for="recordCardCode">区域No</label>
+            <input type="text" id="recordCardCode" name="recordCardCode" autocomplete="off" placeholder="例：A-012">
           </div>
           <div class="form-group">
             <label for="visitDate">訪問日</label>
-            <input type="date" id="visitDate" required>
+            <input type="date" id="visitDate" name="visitDate" autocomplete="off" required>
           </div>
         </div>
 
         <div class="grid-2">
           <div class="form-group">
             <label for="visitor">訪問者</label>
-            <input type="text" id="visitor" placeholder="例：佐藤 / 鈴木・高橋ペア">
+            <input type="text" id="visitor" name="visitorField" autocomplete="off" placeholder="例：佐藤 / 鈴木・高橋ペア">
           </div>
           <div class="form-group">
             <label for="address">住所</label>
-            <input type="text" id="address" required placeholder="例：〇〇市△△町1-2-3 コーポ□□ 101">
+            <input type="text" id="address" name="locationAddressField" autocomplete="off" required placeholder="例：〇〇市△△町1-2-3 コーポ□□ 101">
           </div>
         </div>
 
         <div class="grid-2">
           <div class="form-group">
             <label for="personName">名前</label>
-            <input type="text" id="personName" placeholder="例：山田 太郎（不明なら空欄可）">
+            <input type="text" id="personName" name="residentLabelField" autocomplete="off" placeholder="例：山田 太郎（不明なら空欄可）">
           </div>
           <div class="grid-2">
             <div class="form-group">
               <label for="gender">性別（わかれば）</label>
-              <select id="gender">
+              <select id="gender" name="genderSelect" autocomplete="off">
                 <option value="不明">不明</option>
                 <option value="男性">男性</option>
                 <option value="女性">女性</option>
@@ -247,26 +285,40 @@
             </div>
             <div class="form-group">
               <label for="age">年齢（わかれば）</label>
-              <input type="text" id="age" placeholder="例：60代 / 45">
+              <input type="text" id="age" name="ageRangeField" autocomplete="off" placeholder="例：60代 / 45">
             </div>
           </div>
         </div>
 
         <div class="form-group">
           <label for="reaction">反応</label>
-          <textarea id="reaction" rows="2" required placeholder="例：訪問を希望されない旨の意思表示あり"></textarea>
+          <textarea id="reaction" name="reactionNoteField" rows="2" autocomplete="off" required placeholder="例：訪問を希望されない旨の意思表示あり"></textarea>
         </div>
 
         <button type="submit" class="btn-full">リストに保存</button>
       </form>
     </div>
 
-    <!-- 検索・一覧 -->
+    <!-- 検索・区域絞り込み・一覧 -->
     <div class="card">
-      <h2>登録一覧</h2>
-      <div class="form-group">
-        <input type="text" id="searchInput" placeholder="区域NO・訪問者・住所・名前・反応などで検索..." oninput="renderRecords()">
+      <h2>区域ごとの件数・絞り込み・一覧</h2>
+
+      <div id="areaSummary" class="summary-bar"></div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="areaFilter">区域Noで絞り込み</label>
+          <select id="areaFilter" name="areaFilterSelect" autocomplete="off" onchange="onAreaFilterChange()">
+            <option value="__ALL__">すべての区域</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="searchInput">キーワード検索</label>
+          <input type="text" id="searchInput" name="listFilterQuery" autocomplete="off" placeholder="訪問者・住所・名前・反応などで検索..." oninput="renderRecords()">
+        </div>
       </div>
+
+      <div id="resultCount" class="result-count"></div>
       <div id="recordList"></div>
     </div>
 
@@ -290,6 +342,7 @@
 
     let lockTimer = null;
     let editingId = null;
+    let selectedArea = '__ALL__';
 
     document.getElementById('visitDate').valueAsDate = new Date();
 
@@ -356,248 +409,43 @@
       renderRecords();
     }
 
-    function addRecord(event) {
-      event.preventDefault();
-      const record = {
-        id: Date.now(),
-        cardNo: document.getElementById('cardNo').value.trim(),
-        visitDate: document.getElementById('visitDate').value,
-        visitor: document.getElementById('visitor').value.trim(),
-        address: document.getElementById('address').value.trim(),
-        personName: document.getElementById('personName').value.trim(),
-        gender: document.getElementById('gender').value,
-        age: document.getElementById('age').value.trim(),
-        reaction: document.getElementById('reaction').value.trim()
-      };
-
-      const records = loadRecords();
-      records.unshift(record);
-      saveRecords(records);
-
-      document.getElementById('address').value = '';
-      document.getElementById('personName').value = '';
-      document.getElementById('age').value = '';
-      document.getElementById('reaction').value = '';
+    function normalizeAreaLabel(val) {
+      const trimmed = (val || '').trim();
+      return trimmed ? trimmed : '未記入';
     }
 
-    function startEdit(id) {
-      editingId = id;
-      renderRecords();
-    }
-
-    function cancelEdit() {
-      editingId = null;
-      renderRecords();
-    }
-
-    function saveEdit(id) {
-      const cardNo = document.getElementById(`edit-cardNo-${id}`).value.trim();
-      const visitDate = document.getElementById(`edit-visitDate-${id}`).value;
-      const visitor = document.getElementById(`edit-visitor-${id}`).value.trim();
-      const address = document.getElementById(`edit-address-${id}`).value.trim();
-      const personName = document.getElementById(`edit-personName-${id}`).value.trim();
-      const gender = document.getElementById(`edit-gender-${id}`).value;
-      const age = document.getElementById(`edit-age-${id}`).value.trim();
-      const reaction = document.getElementById(`edit-reaction-${id}`).value.trim();
-
-      if (!address) {
-        alert('住所は必須です。');
-        return;
+    function getAreaCounts(records) {
+      const counts = new Map();
+      for (const r of records) {
+        const label = normalizeAreaLabel(r.cardNo);
+        counts.set(label, (counts.get(label) || 0) + 1);
       }
-      if (!reaction) {
-        alert('反応は必須です。');
-        return;
+      return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0], 'ja'));
+    }
+
+    function syncAreaControls(records) {
+      const areaCounts = getAreaCounts(records);
+      const filterSelect = document.getElementById('areaFilter');
+      const summaryEl = document.getElementById('areaSummary');
+
+      // 選択中の区域がなくなった場合は全区域に戻す
+      const validKeys = new Set(['__ALL__', ...areaCounts.map(([k]) => k)]);
+      if (!validKeys.has(selectedArea)) {
+        selectedArea = '__ALL__';
       }
 
-      const records = loadRecords().map(r => {
-        if (r.id !== id) return r;
-        return { ...r, cardNo, visitDate, visitor, address, personName, gender, age, reaction };
-      });
+      // セレクトボックスの選択肢を更新
+      filterSelect.innerHTML = `<option value="__ALL__">すべての区域（計 ${records.length}件）</option>` +
+        areaCounts.map(([area, count]) =>
+          `<option value="${escapeAttr(area)}" ${selectedArea === area ? 'selected' : ''}>${escapeHtml(area)}（${count}件）</option>`
+        ).join('');
 
-      editingId = null;
-      saveRecords(records);
-    }
-
-    function deleteRecord(id) {
-      if (!confirm('この記録を削除しますか？')) return;
-      if (editingId === id) editingId = null;
-      const records = loadRecords().filter(r => r.id !== id);
-      saveRecords(records);
-    }
-
-    function renderRecords() {
-      const q = document.getElementById('searchInput').value.trim().toLowerCase();
-      const records = loadRecords().filter(r => {
-        const blob = [r.cardNo, r.visitor, r.address, r.personName, r.gender, r.age, r.visitDate, r.reaction]
-          .join(' ')
-          .toLowerCase();
-        return blob.includes(q);
-      });
-
-      const container = document.getElementById('recordList');
+      // 区域ごとの件数チップを更新
       if (records.length === 0) {
-        container.innerHTML = '<div class="empty">表示できるデータがありません。</div>';
+        summaryEl.innerHTML = '<span style="font-size:0.84rem;color:var(--muted);">まだ登録データがありません。</span>';
         return;
       }
 
-      container.innerHTML = records.map(r => {
-        const isEditing = editingId === r.id;
-        return `
-          <div class="item">
-            <div class="item-top">
-              <span class="badge">区域NO: ${escapeHtml(r.cardNo || '未記入')}</span>
-              <div class="flex-row">
-                <button type="button" class="btn-edit btn-sm" onclick="startEdit(${r.id})">編集</button>
-                <button type="button" class="btn-danger btn-sm" onclick="deleteRecord(${r.id})">削除</button>
-              </div>
-            </div>
-            <div class="item-title">${escapeHtml(r.address)}</div>
-            <div class="item-detail">
-              <strong>訪問日:</strong> ${escapeHtml(r.visitDate || '未記入')} ／
-              <strong>訪問者:</strong> ${escapeHtml(r.visitor || '未記入')} ／
-              <strong>名前:</strong> ${escapeHtml(r.personName || '不明')} ／
-              <strong>性別:</strong> ${escapeHtml(r.gender || '不明')} ／
-              <strong>年齢:</strong> ${escapeHtml(r.age || '不明')}<br>
-              <strong>反応:</strong> ${escapeHtml(r.reaction)}
-            </div>
-
-            ${isEditing ? `
-              <div class="edit-panel">
-                <div class="grid-2">
-                  <div class="form-group">
-                    <label>カード番号</label>
-                    <input type="text" id="edit-cardNo-${r.id}" value="${escapeAttr(r.cardNo || '')}">
-                  </div>
-                  <div class="form-group">
-                    <label>訪問日</label>
-                    <input type="date" id="edit-visitDate-${r.id}" value="${escapeAttr(r.visitDate || '')}">
-                  </div>
-                </div>
-                <div class="grid-2">
-                  <div class="form-group">
-                    <label>訪問者</label>
-                    <input type="text" id="edit-visitor-${r.id}" value="${escapeAttr(r.visitor || '')}">
-                  </div>
-                  <div class="form-group">
-                    <label>住所</label>
-                    <input type="text" id="edit-address-${r.id}" value="${escapeAttr(r.address || '')}">
-                  </div>
-                </div>
-                <div class="grid-2">
-                  <div class="form-group">
-                    <label>名前</label>
-                    <input type="text" id="edit-personName-${r.id}" value="${escapeAttr(r.personName || '')}">
-                  </div>
-                  <div class="grid-2">
-                    <div class="form-group">
-                      <label>性別</label>
-                      <select id="edit-gender-${r.id}">
-                        <option value="不明" ${r.gender === '不明' ? 'selected' : ''}>不明</option>
-                        <option value="男性" ${r.gender === '男性' ? 'selected' : ''}>男性</option>
-                        <option value="女性" ${r.gender === '女性' ? 'selected' : ''}>女性</option>
-                        <option value="その他" ${r.gender === 'その他' ? 'selected' : ''}>その他</option>
-                      </select>
-                    </div>
-                    <div class="form-group">
-                      <label>年齢</label>
-                      <input type="text" id="edit-age-${r.id}" value="${escapeAttr(r.age || '')}">
-                    </div>
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label>反応</label>
-                  <textarea id="edit-reaction-${r.id}" rows="2">${escapeHtml(r.reaction || '')}</textarea>
-                </div>
-                <div class="flex-row">
-                  <button type="button" class="btn-save btn-sm" onclick="saveEdit(${r.id})">変更を保存</button>
-                  <button type="button" class="btn-sub btn-sm" onclick="cancelEdit()">キャンセル</button>
-                </div>
-              </div>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function escapeCsvField(val) {
-      const str = String(val ?? '');
-      const escaped = str.replace(/"/g, '""');
-      return `"${escaped}"`;
-    }
-
-    function exportCsvForExcel() {
-      const records = loadRecords();
-      const headers = ['区域NO', '訪問日', '訪問者', '住所', '名前', '性別', '年齢', '反応'];
-      const rows = [
-        headers.map(escapeCsvField).join(','),
-        ...records.map(r => [
-          r.cardNo || '',
-          r.visitDate || '',
-          r.visitor || '',
-          r.address || '',
-          r.personName || '',
-          r.gender || '不明',
-          r.age || '',
-          r.reaction || ''
-        ].map(escapeCsvField).join(','))
-      ];
-
-      const bom = '\uFEFF';
-      const csvContent = bom + rows.join('\r\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `visit-records-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function exportJson() {
-      const data = JSON.stringify(loadRecords(), null, 2);
-      const blob = new Blob([data], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `visit-records-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function importJson(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        try {
-          const imported = JSON.parse(e.target.result);
-          if (!Array.isArray(imported)) throw new Error('Invalid format');
-          const current = loadRecords();
-          const existingIds = new Set(current.map(c => c.id));
-          const merged = [...imported.filter(i => !existingIds.has(i.id)), ...current];
-          saveRecords(merged);
-          alert(`${imported.length}件のデータを読み込みました。`);
-        } catch {
-          alert('JSONファイルの形式が正しくありません。');
-        }
-      };
-      reader.readAsText(file);
-      event.target.value = '';
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, ch => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[ch]));
-    }
-
-    function escapeAttr(str) {
-      return escapeHtml(str);
-    }
-
-    if (sessionStorage.getItem('visit_app_authed') === '1') {
-      showApp();
-    }
-  </script>
-</body>
-</html>
+      const allChipClass = selectedArea === '__ALL__' ? 'area-chip active' : 'area-chip';
+      const chipsHtml = [
+        `<button type="button" class="${allChipClass}" onclick="selectArea('__ALL__
