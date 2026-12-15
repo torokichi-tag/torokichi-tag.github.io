@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>訪問管理リスト（訪問者項目追加・編集・CSV対応・ログイン保護版）</title>
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #047857;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .login-box {
+      max-width: 380px;
+      margin: 60px auto;
+      background: var(--card);
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .login-box h1 {
+      font-size: 1.25rem;
+      margin: 0 0 8px;
+      text-align: center;
+    }
+    .login-box p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 0 0 16px;
+      text-align: center;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      gap: 8px;
+    }
+    .topbar h1 {
+      font-size: 1.3rem;
+      margin: 0;
+    }
+    .card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      margin: 0 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 540px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .form-group {
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: bold;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-sizing: border-box;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    .btn-full { width: 100%; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+    .btn-edit { background: #0284c7; }
+    .btn-edit:hover { background: #0369a1; }
+    .btn-save { background: var(--success); }
+    .btn-save:hover { background: #065f46; }
+    .btn-danger { background: var(--danger); }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-sub { background: #475569; }
+    .btn-sub:hover { background: #334155; }
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.85rem;
+      margin-top: 8px;
+      min-height: 1.2em;
+      text-align: center;
+    }
+    .flex-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .item {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: #dbeafe;
+      color: #1e40af;
+      font-size: 0.78rem;
+      font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .item-title {
+      font-weight: bold;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+    .item-detail {
+      font-size: 0.86rem;
+      color: #334155;
+      line-height: 1.5;
+    }
+    .edit-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #cbd5e1;
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 8px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px 0;
+      font-size: 0.9rem;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- ログイン画面 -->
+  <div id="loginScreen" class="login-box">
+    <h1>セキュリティ認証</h1>
+    <p>リストを表示するにはパスコードを入力してください</p>
+    <form onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label for="passcodeInput">パスコード</label>
+        <input type="password" id="passcodeInput" autocomplete="current-password" required placeholder="パスコードを入力">
+      </div>
+      <button type="submit" class="btn-full">ログイン</button>
+      <div id="loginError" class="error-msg"></div>
+    </form>
+  </div>
+
+  <!-- メイン画面 -->
+  <div id="appScreen" class="container hidden">
+    <div class="topbar">
+      <h1>訪問記録リスト</h1>
+      <button type="button" class="btn-sub btn-sm" onclick="logout()">ログアウト</button>
+    </div>
+
+    <!-- 新規登録フォーム -->
+    <div class="card">
+      <h2>新規登録</h2>
+      <form onsubmit="addRecord(event)">
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="cardNo">カード番号</label>
+            <input type="text" id="cardNo" placeholder="例：A-012">
+          </div>
+          <div class="form-group">
+            <label for="visitDate">訪問日</label>
+            <input type="date" id="visitDate" required>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="visitor">訪問者</label>
+            <input type="text" id="visitor" placeholder="例：佐藤 / 鈴木・高橋ペア">
+          </div>
+          <div class="form-group">
+            <label for="address">住所</label>
+            <input type="text" id="address" required placeholder="例：〇〇市△△町1-2-3 コーポ□□ 101">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="personName">名前</label>
+            <input type="text" id="personName" placeholder="例：山田 太郎（不明なら空欄可）">
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="gender">性別（わかれば）</label>
+              <select id="gender">
+                <option value="不明">不明</option>
+                <option value="男性">男性</option>
+                <option value="女性">女性</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="age">年齢（わかれば）</label>
+              <input type="text" id="age" placeholder="例：60代 / 45">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reaction">反応</label>
+          <textarea id="reaction" rows="2" required placeholder="例：訪問を希望されない旨の意思表示あり"></textarea>
+        </div>
+
+        <button type="submit" class="btn-full">リストに保存</button>
+      </form>
+    </div>
+
+    <!-- 検索・一覧 -->
+    <div class="card">
+      <h2>登録一覧</h2>
+      <div class="form-group">
+        <input type="text" id="searchInput" placeholder="カード番号・訪問者・住所・名前・反応などで検索..." oninput="renderRecords()">
+      </div>
+      <div id="recordList"></div>
+    </div>
+
+    <!-- 出力・読み込み -->
+    <div class="card">
+      <h2>データの出力・読み込み</h2>
+      <div class="flex-row">
+        <button type="button" class="btn-save btn-sm" onclick="exportCsvForExcel()">Excel用CSVを出力</button>
+        <button type="button" class="btn-sub btn-sm" onclick="exportJson()">JSONバックアップ出力</button>
+        <button type="button" class="btn-sub btn-sm" onclick="document.getElementById('importInput').click()">JSONを読み込み</button>
+        <input type="file" id="importInput" accept=".json" class="hidden" onchange="importJson(event)">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 初期パスコードは「1234」のSHA-256ハッシュ値です。
+    const PASSCODE_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
+    const STORAGE_KEY = 'secure_visit_records_v1';
+    const AUTO_LOCK_MS = 10 * 60 * 1000;
+
+    let lockTimer = null;
+    let editingId = null;
+
+    document.getElementById('visitDate').valueAsDate = new Date();
+
+    async function sha256(text) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const inputEl = document.getElementById('passcodeInput');
+      const errorEl = document.getElementById('loginError');
+      const inputHash = await sha256(inputEl.value);
+
+      if (inputHash === PASSCODE_HASH) {
+        inputEl.value = '';
+        errorEl.textContent = '';
+        sessionStorage.setItem('visit_app_authed', '1');
+        showApp();
+      } else {
+        errorEl.textContent = 'パスコードが正しくありません。';
+      }
+    }
+
+    function showApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      renderRecords();
+      resetLockTimer();
+    }
+
+    function logout() {
+      editingId = null;
+      sessionStorage.removeItem('visit_app_authed');
+      clearTimeout(lockTimer);
+      document.getElementById('appScreen').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function resetLockTimer() {
+      clearTimeout(lockTimer);
+      if (sessionStorage.getItem('visit_app_authed') === '1') {
+        lockTimer = setTimeout(logout, AUTO_LOCK_MS);
+      }
+    }
+
+    ['click', 'keydown', 'touchstart'].forEach(ev => {
+      document.addEventListener(ev, resetLockTimer, { passive: true });
+    });
+
+    function loadRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRecords(records) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      renderRecords();
+    }
+
+    function addRecord(event) {
+      event.preventDefault();
+      const record = {
+        id: Date.now(),
+        cardNo: document.getElementById('cardNo').value.trim(),
+        visitDate: document.getElementById('visitDate').value,
+        visitor: document.getElementById('visitor').value.trim(),
+        address: document.getElementById('address').value.trim(),
+        personName: document.getElementById('personName').value.trim(),
+        gender: document.getElementById('gender').value,
+        age: document.getElementById('age').value.trim(),
+        reaction: document.getElementById('reaction').value.trim()
+      };
+
+      const records = loadRecords();
+      records.unshift(record);
+      saveRecords(records);
+
+      document.getElementById('address').value = '';
+      document.getElementById('personName').value = '';
+      document.getElementById('age').value = '';
+      document.getElementById('reaction').value = '';
+    }
+
+    function startEdit(id) {
+      editingId = id;
+      renderRecords();
+    }
+
+    function cancelEdit() {
+      editingId = null;
+      renderRecords();
+    }
+
+    function saveEdit(id) {
+      const cardNo = document.getElementById(`edit-cardNo-${id}`).value.trim();
+      const visitDate = document.getElementById(`edit-visitDate-${id}`).value;
+      const visitor = document.getElementById(`edit-visitor-${id}`).value.trim();
+      const address = document.getElementById(`edit-address-${id}`).value.trim();
+      const personName = document.getElementById(`edit-personName-${id}`).value.trim();
+      const gender = document.getElementById(`edit-gender-${id}`).value;
+      const age = document.getElementById(`edit-age-${id}`).value.trim();
+      const reaction = document.getElementById(`edit-reaction-${id}`).value.trim();
+
+      if (!address) {
+        alert('住所は必須です。');
+        return;
+      }
+      if (!reaction) {
+        alert('反応は必須です。');
+        return;
+      }
+
+      const records = loadRecords().map(r => {
+        if (r.id !== id) return r;
+        return { ...r, cardNo, visitDate, visitor, address, personName, gender, age, reaction };
+      });
+
+      editingId = null;
+      saveRecords(records);
+    }
+
+    function deleteRecord(id) {
+      if (!confirm('この記録を削除しますか？')) return;
+      if (editingId === id) editingId = null;
+      const records = loadRecords().filter(r => r.id !== id);
+      saveRecords(records);
+    }
+
+    function renderRecords() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const records = loadRecords().filter(r => {
+        const blob = [r.cardNo, r.visitor, r.address, r.personName, r.gender, r.age, r.visitDate, r.reaction]
+          .join(' ')
+          .toLowerCase();
+        return blob.includes(q);
+      });
+
+      const container = document.getElementById('recordList');
+      if (records.length === 0) {
+        container.innerHTML = '<div class="empty">表示できるデータがありません。</div>';
+        return;
+      }
+
+      container.innerHTML = records.map(r => {
+        const isEditing = editingId === r.id;
+        return `
+          <div class="item">
+            <div class="item-top">
+              <span class="badge">カード番号: ${escapeHtml(r.cardNo || '未記入')}</span>
+              <div class="flex-row">
+                <button type="button" class="btn-edit btn-sm" onclick="startEdit(${r.id})">編集</button>
+                <button type="button" class="btn-danger btn-sm" onclick="deleteRecord(${r.id})">削除</button>
+              </div>
+            </div>
+            <div class="item-title">${escapeHtml(r.address)}</div>
+            <div class="item-detail">
+              <strong>訪問日:</strong> ${escapeHtml(r.visitDate || '未記入')} ／
+              <strong>訪問者:</strong> ${escapeHtml(r.visitor || '未記入')} ／
+              <strong>名前:</strong> ${escapeHtml(r.personName || '不明')} ／
+              <strong>性別:</strong> ${escapeHtml(r.gender || '不明')} ／
+              <strong>年齢:</strong> ${escapeHtml(r.age || '不明')}<br>
+              <strong>反応:</strong> ${escapeHtml(r.reaction)}
+            </div>
+
+            ${isEditing ? `
+              <div class="edit-panel">
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>カード番号</label>
+                    <input type="text" id="edit-cardNo-${r.id}" value="${escapeAttr(r.cardNo || '')}">
+                  </div>
+                  <div class="form-group">
+                    <label>訪問日</label>
+                    <input type="date" id="edit-visitDate-${r.id}" value="${escapeAttr(r.visitDate || '')}">
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>訪問者</label>
+                    <input type="text" id="edit-visitor-${r.id}" value="${escapeAttr(r.visitor || '')}">
+                  </div>
+                  <div class="form-group">
+                    <label>住所</label>
+                    <input type="text" id="edit-address-${r.id}" value="${escapeAttr(r.address || '')}">
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div class="form-group">
+                    <label>名前</label>
+                    <input type="text" id="edit-personName-${r.id}" value="${escapeAttr(r.personName || '')}">
+                  </div>
+                  <div class="grid-2">
+                    <div class="form-group">
+                      <label>性別</label>
+                      <select id="edit-gender-${r.id}">
+                        <option value="不明" ${r.gender === '不明' ? 'selected' : ''}>不明</option>
+                        <option value="男性" ${r.gender === '男性' ? 'selected' : ''}>男性</option>
+                        <option value="女性" ${r.gender === '女性' ? 'selected' : ''}>女性</option>
+                        <option value="その他" ${r.gender === 'その他' ? 'selected' : ''}>その他</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label>年齢</label>
+                      <input type="text" id="edit-age-${r.id}" value="${escapeAttr(r.age || '')}">
+                    </div>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>反応</label>
+                  <textarea id="edit-reaction-${r.id}" rows="2">${escapeHtml(r.reaction || '')}</textarea>
+                </div>
+                <div class="flex-row">
+                  <button type="button" class="btn-save btn-sm" onclick="saveEdit(${r.id})">変更を保存</button>
+                  <button type="button" class="btn-sub btn-sm" onclick="cancelEdit()">キャンセル</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeCsvField(val) {
+      const str = String(val ?? '');
+      const escaped = str.replace(/"/g, '""');
+      return `"${escaped}"`;
+    }
+
+    function exportCsvForExcel() {
+      const records = loadRecords();
+      const headers = ['カード番号', '訪問日', '訪問者', '住所', '名前', '性別', '年齢', '反応'];
+      const rows = [
+        headers.map(escapeCsvField).join(','),
+        ...records.map(r => [
+          r.cardNo || '',
+          r.visitDate || '',
+          r.visitor || '',
+          r.address || '',
+          r.personName || '',
+          r.gender || '不明',
+          r.age || '',
+          r.reaction || ''
+        ].map(escapeCsvField).join(','))
+      ];
+
+      const bom = '\uFEFF';
+      const csvContent = bom + rows.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `visit-records-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportJson() {
+      const data = JSON.stringify(loadRecords(), null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `visit-records-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!Array.isArray(imported)) throw new Error('Invalid format');
+          const current = loadRecords();
+          const existingIds = new Set(current.map(c => c.id));
+          const merged = [...imported.filter(i => !existingIds.has(i.id)), ...current];
+          saveRecords(merged);
+          alert(`${imported.length}件のデータを読み込みました。`);
+        } catch {
+          alert('JSONファイルの形式が正しくありません。');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    if (sessionStorage.getItem('visit_app_authed') === '1') {
+      showApp();
+    }
+  </script>
+</body>
+</html>
