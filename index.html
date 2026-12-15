@@ -210,7 +210,7 @@
       <form onsubmit="addRecord(event)">
         <div class="grid-2">
           <div class="form-group">
-            <label for="cardNo">カード番号</label>
+            <label for="cardNo">区域NO</label>
             <input type="text" id="cardNo" placeholder="例：A-012">
           </div>
           <div class="form-group">
@@ -265,7 +265,7 @@
     <div class="card">
       <h2>登録一覧</h2>
       <div class="form-group">
-        <input type="text" id="searchInput" placeholder="カード番号・訪問者・住所・名前・反応などで検索..." oninput="renderRecords()">
+        <input type="text" id="searchInput" placeholder="区域NO・訪問者・住所・名前・反応などで検索..." oninput="renderRecords()">
       </div>
       <div id="recordList"></div>
     </div>
@@ -445,7 +445,7 @@
         return `
           <div class="item">
             <div class="item-top">
-              <span class="badge">カード番号: ${escapeHtml(r.cardNo || '未記入')}</span>
+              <span class="badge">区域NO: ${escapeHtml(r.cardNo || '未記入')}</span>
               <div class="flex-row">
                 <button type="button" class="btn-edit btn-sm" onclick="startEdit(${r.id})">編集</button>
                 <button type="button" class="btn-danger btn-sm" onclick="deleteRecord(${r.id})">削除</button>
@@ -527,7 +527,7 @@
 
     function exportCsvForExcel() {
       const records = loadRecords();
-      const headers = ['カード番号', '訪問日', '訪問者', '住所', '名前', '性別', '年齢', '反応'];
+      const headers = ['区域NO', '訪問日', '訪問者', '住所', '名前', '性別', '年齢', '反応'];
       const rows = [
         headers.map(escapeCsvField).join(','),
         ...records.map(r => [
